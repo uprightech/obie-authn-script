@@ -1,0 +1,43 @@
+// Agama quickstart demo
+// Copyright (c) Gluu Inc.
+
+Flow io.jans.agama.quickstart
+    Basepath ""
+    Timeout 100 seconds
+
+someUsers = ["jack","jill","admin"]
+authnServiceCls = Call java.lang.Class#forName "io.jans.as.server.service.AuthenticationService"
+authnService = Call io.jans.service.cdi.util.CdiUtil#bean authnServiceCls
+
+//Quick test of jwt verification 
+testJwtData = "eyJhbGciOiJSUzI1NiIsImtpZCI6IjM1OGY4YTllLTVkZmYtNDE1Yy1iN2RlLWM4N2JlMWM3NDdlZiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJodHRwczovL29wZW5iYW5raW5nLXNlcnZlci5sb2NhbC8iLCJpc3MiOiJzNkJoZFJrcXQzIiwicmVzcG9uc2VfdHlwZSI6ImNvZGUgaWRfdG9rZW4iLCJjbGllbnRfaWQiOiI5NWUwYzQxYS05OGQ3LTQ4MTctOWQ4Yy1lZjkyNTMxMzFkNjEiLCJyZWRpcmVjdF91cmkiOiJodHRwczovL29wZW5pdC5pbyIsInNjb3BlIjoib3BlbmlkIHBheW1lbnRzIGFjY291bnRzIiwic3RhdGUiOiJhZjBpZmpzbGRraiIsIm5vbmNlIjoibi0wUzZfV3pBMk1qIiwibWF4X2FnZSI6ODY0MDAsImNsYWltcyI6eyJ1c2VyaW5mbyI6eyJvcGVuYmFua2luZ19pbnRlbnRfaWQiOnsidmFsdWUiOiJ1cm46YWxwaGFiYW5rLWludGVudC01ODkyMyIsImVzc2VudGlhbCI6InRydWUifX0sImlkX3Rva2VuIjp7Im9wZW5iYW5raW5nX2ludGVudF9pZCI6eyJ2YWx1ZSI6InVybi1hbHBoYWJhbmstaW50ZW50LTU4OTIzIiwiZXNzZW50aWFsIjoidHJ1ZSJ9LCJhY3IiOnsiZXNzZW50aWFsIjoidHJ1ZSIsInZhbHVlIjoicHNkMnNjYSJ9fX19.TLI7cn-T-dhRG33A5GSqnY5CNH47E9d4idpQNvQ5L9dOOihS9EAmIsbYXwM7b6JM_fanugtfViZPxxGQBvJPOj7Vvr21YR0UNLCuSdghAtfFbx3K-NgToStmUIuj2vhQIH7BlcCuHnQPJqOfGM3QtejmhkpuPNBpxwGtLP9oP7ZlimPID6ZcC3uFLfQ6P_nLihQqNtcbKVmsBLBQQ6jfI2epWjCZo7bwTeNXUReNTR_GqjsVCJRfXzKulZS4fyscm_wywV4cx_7KK2H9x-tr0jYsJ3WZOhd6_366-h_tHoHwnJiNh7_Q5kXOtLhoyfEF19auwaknlsqRdrutZ8pwuQ"
+jwtVerificationResult  = Call io.jans.agama.obie.util.JwtVerificationUtils#verifyJwt testJwtData
+
+isverified = Call jwtVerificationResult isVerified
+When isverified is true
+    Log "@info jwt data was verified"
+Otherwise
+    errormsg = Call jwtVerificationResult getErrorMsg
+    Log "@info jwt data was not verified. %" errormsg
+
+uiFeedback = {}
+upVerify = Call io.jans.agama.quickstart.UserPermissionVerification#new someUsers
+
+count = Repeat 3 times max
+    result = RRF "login-demo.ftlh" uiFeedback
+    canauth = Call upVerify canAuthenticate result.username
+    When canauth is true
+        Log "@info user % can be authenticated" result.username
+        loginsuccess = Call authnService authenticate result.username result.password
+        When loginsuccess is true
+            authnresult = {success: true, data: {userId: result.username }}
+            Finish authnresult
+        Otherwise
+            uiFeedback.errormsg = "User authentication failed. Try again"
+    Otherwise
+        uiFeedback.errormsg = "User is not allowed to authenticate"
+        Log "@info user % is not authorized to authenticate" result.username
+
+authnresult = {success: false, error: "Max authentication failures attempts reached"}
+Finish authnresult
+
